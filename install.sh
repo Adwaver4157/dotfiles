@@ -9,6 +9,8 @@
 #   2d. Terraform via tfenv (default pinned by TF_DEFAULT_VERSION) + tflint via pixi
 #   3. Install Claude Code (if `claude` not on PATH)
 #   3b. Install Codex CLI (if `codex` not on PATH; official standalone installer)
+#   3c. Install Antigravity CLI `agy` (Linux only, official installer; macOS
+#       gets it from the Brewfile cask `antigravity-cli`)
 #   4. git submodule update --init --recursive (no-op if no submodules)
 #   5. Pre-create ~/.config, ~/.local, ~/.claude as REAL dirs (stow folds at
 #      file level thanks to .stowrc --no-folding)
@@ -302,6 +304,27 @@ ensure_codex() {
 }
 
 #------------------------------------------------------------------------------
+# 3c. Antigravity CLI (Google, `agy`) — Gemini from the terminal
+#     macOS: Brewfile cask `antigravity-cli` (brew owns updates).
+#     Linux: official installer, binary -> ~/.local/bin/agy (self-updates).
+#     Sign-in (`agy`, then pick the Google Cloud project) is manual.
+#------------------------------------------------------------------------------
+ensure_antigravity_cli() {
+  export PATH="$HOME/.local/bin:$PATH"
+  if have agy; then skip "antigravity cli already installed ($(agy --version 2>/dev/null))"; return; fi
+  if [ "$OS_KIND" != linux ]; then
+    [ "$OS_KIND" = macos ] && warn "agy not found — it comes from the Brewfile cask (brew bundle)"
+    return 0
+  fi
+  log "Installing Antigravity CLI (agy)"
+  # The script ends with `agy install`, which sets up the shell profile. The
+  # stowed rc files are symlinks into this repo, so check `git status` if it
+  # appended a PATH line (~/.local/bin is already exported there).
+  run_installer https://antigravity.google/cli/install.sh bash \
+    && ok "antigravity cli installed" || warn "antigravity cli install failed (re-run, or: curl -fsSL https://antigravity.google/cli/install.sh | bash)"
+}
+
+#------------------------------------------------------------------------------
 # 4. git submodules (no-op if none)
 #------------------------------------------------------------------------------
 ensure_submodules() {
@@ -473,6 +496,7 @@ main() {
   ensure_terraform
   ensure_claude_code
   ensure_codex
+  ensure_antigravity_cli
   ensure_submodules
   ensure_real_dirs
   backup_existing_targets
@@ -491,6 +515,7 @@ main() {
       and re-run ./install.sh to get ~/work -> $WORK_DIR (skipped when unset)
     - In tmux, press prefix+I (Ctrl-a I) to install tpm plugins
     - 'codex login' once (needed by codex-fix / codex-review, the cross-model fallback)
+    - 'agy' once to sign in (Antigravity CLI / Gemini; pick your Google Cloud project)
     - ~/.ssh/config now Includes config.d/*.conf (ControlMaster + ban-safe keepalive)
     - git identity is NOT in the repo: cp ~/.gitconfig.local.example ~/.gitconfig.local
       and edit (name/email + per-remote ssh key routing; see README "Git identities")

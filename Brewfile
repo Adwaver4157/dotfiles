@@ -185,6 +185,8 @@ brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 # AeroSpace is an i3-like tiling window manager for macOS
 cask "nikitabobko/tap/aerospace"
+# Google Antigravity CLI (`agy`, Gemini); Linux: install.sh ensure_antigravity_cli
+cask "antigravity-cli"
 # Automated testing of webapps for Google Chrome
 cask "chromedriver"
 cask "font-inter"

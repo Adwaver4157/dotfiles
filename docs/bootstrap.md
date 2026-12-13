@@ -54,6 +54,8 @@ On Linux this:
   tmux/starship/ruff/uv/… **+ xclip, sshfs**) — no brew, no sudo,
 - installs **Claude Code** (`curl claude.ai/install.sh`) and **Codex CLI**
   (`curl chatgpt.com/codex/install.sh`, standalone → `~/.local/bin/codex`),
+- installs **Antigravity CLI** (`curl antigravity.google/cli/install.sh`, → `~/.local/bin/agy`;
+  macOS gets it from the Brewfile cask `antigravity-cli` instead),
 - stows **`bash`** + the shared set (`claude tmux bin nvim starship ssh`; `kitty`
   is a harmless unused symlink on a headless box),
 - wires `~/.ssh/config` Include (ControlMaster + keepalive) and tpm.
