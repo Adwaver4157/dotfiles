@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# uv-local-venv -- keep a uv project's .venv on local disk while the source
+# lives on a network home (NFS).
+#
+# A venv is tens of thousands of small files: slow on NFS, and broken when a
+# second machine reuses it, because its interpreter link points into the first
+# machine's local disk. So the checkout stays on the shared filesystem and
+# `.venv` becomes a symlink to ~/.venvs/<name> on this machine's own disk. The
+# link text is the same on every machine; each one fills its own target by
+# running this command once. See docs/nfs-home.md.
+#
+# uv does not create the target of a dangling `.venv` symlink (it fails with
+# "File exists"), which is why the directory is made here before `uv sync`.
+#
+# Usage:
+#   uv-local-venv [--name NAME] [--no-sync] [PROJECT_DIR]
+#
+#   PROJECT_DIR  anywhere inside the project (default: cwd). The git top-level
+#                is used when there is one, otherwise the directory itself.
+#   --name NAME  env directory name (default: basename of the project root).
+#                Needed when two checkouts share a basename.
+#   --no-sync    only create the link; do not run `uv sync`.
+#
+# Refuses to touch an existing real `.venv` directory or a `.venv` symlink that
+# points somewhere else -- remove those yourself first.
+#
+# Env overrides (tests/uv_local_venv_test.sh uses these):
+#   UV_LOCAL_VENV_HOME   where envs live (default: ~/.venvs)
+#   UV_LOCAL_VENV_UV     uv binary (default: uv)
+set -euo pipefail
+
+PROG=${0##*/}
+VENV_HOME=${UV_LOCAL_VENV_HOME:-$HOME/.venvs}
+UV=${UV_LOCAL_VENV_UV:-uv}
+
+die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+usage() { sed -n '/^# Usage:/,/^# Refuses/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
+
+name=""
+sync=1
+dir="."
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name) [ $# -ge 2 ] || die "--name needs a value"; name=$2; shift 2 ;;
+    --name=*) name=${1#--name=}; shift ;;
+    --no-sync) sync=0; shift ;;
+    -h|--help) usage; exit 0 ;;
+    -*) die "unknown option: $1" ;;
+    *) dir=$1; shift ;;
+  esac
+done
+
+[ -d "$dir" ] || die "not a directory: $dir"
+root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)
+[ -n "$root" ] || root=$dir
+root=$(cd "$root" && pwd -P)
+[ -f "$root/pyproject.toml" ] || die "no pyproject.toml in $root"
+
+[ -n "$name" ] || name=${root##*/}
+case "$name" in */*|.|..|"") die "invalid env name: $name" ;; esac
+
+target=$VENV_HOME/$name
+origin=$VENV_HOME/$name.origin
+link=$root/.venv
+
+# One env per project: the .origin file records which checkout owns the name.
+if [ -f "$origin" ] && [ "$(cat "$origin")" != "$root" ]; then
+  die "env name '$name' already belongs to $(cat "$origin"); pass --name <other>"
+fi
+
+if [ -L "$link" ]; then
+  [ "$(readlink "$link")" = "$target" ] ||
+    die "$link already points to $(readlink "$link"); remove it first"
+elif [ -e "$link" ]; then
+  die "$link is a real directory; remove it first (rm -rf '$link')"
+fi
+
+mkdir -p "$target"
+printf '%s\n' "$root" > "$origin"
+[ -L "$link" ] || ln -s "$target" "$link"
+
+# A `.venv/` ignore pattern matches directories only, so the symlink would show
+# up as untracked. Hide it without editing the repo's own .gitignore.
+if git -C "$root" rev-parse --git-dir >/dev/null 2>&1 &&
+   ! git -C "$root" check-ignore -q .venv; then
+  exclude=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)
+  mkdir -p "${exclude%/*}"
+  printf '.venv\n' >> "$exclude"
+fi
+
+printf '%s -> %s\n' "$link" "$target"
+if [ "$sync" = 1 ]; then
+  cd "$root"
+  exec "$UV" sync
+fi

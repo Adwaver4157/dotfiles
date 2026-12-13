@@ -22,6 +22,7 @@ detects the OS and stows only the relevant packages.
 ├── Brewfile                    # macOS tools: formulae, casks, VS Code, go/npm
 ├── .stowrc                     # --no-folding (stow links files, not dirs)
 ├── docs/macos-extras.md        # Homebrew / fuse-t / kitty-adoption notes
+├── docs/nfs-home.md            # network-home machines: source on NFS, envs on local disk
 ├── claude/.claude/             # → ~/.claude/
 │   ├── CLAUDE.md  settings.json  statusline.js
 │   ├── agents/                 # planner / tester / implementer / reviewer
@@ -34,7 +35,7 @@ detects the OS and stows only the relevant packages.
 ├── kitty/.config/kitty/kitty.conf
 ├── starship/.config/starship.toml
 ├── aerospace/.aerospace.toml
-└── bin/.local/bin/              # tmux-dev, rdp-ssh, codex-fix, codex-review
+└── bin/.local/bin/              # tmux-dev, rdp-ssh, codex-fix, codex-review, uv-local-venv
 ```
 
 ## Install
